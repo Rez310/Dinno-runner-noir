@@ -112,7 +112,7 @@ button:hover {
 <script>
 
 // =====================================
-// PHRASES PERSONNALISABLES
+// TES PHRASES (CONSERVÉES)
 // =====================================
 
 const deathPhrases = [
@@ -129,7 +129,7 @@ const deathPhrases = [
 ];
 
 // =====================================
-// CONFIGURATION DU JEU
+// CONFIGURATION
 // =====================================
 
 const canvas = document.getElementById("canvas");
@@ -140,7 +140,7 @@ const deathMessage = document.getElementById("deathMessage");
 const restartButton = document.getElementById("restart");
 
 let score = 0;
-let speed = 7;
+let speed = 7.5;
 let gravity = 0.8;
 let gameOver = false;
 let frame = 0;
@@ -169,17 +169,12 @@ function drawDino() {
 
     ctx.fillStyle = "#222";
 
-    // Corps
     ctx.fillRect(dino.x + 5, dino.y + 15, 25, 22);
-
-    // Tête
     ctx.fillRect(dino.x + 17, dino.y, 22, 23);
 
-    // Oeil
     ctx.fillStyle = "white";
     ctx.fillRect(dino.x + 31, dino.y + 6, 3, 3);
 
-    // Jambes
     ctx.fillStyle = "#222";
 
     if (dino.jumping) {
@@ -212,8 +207,9 @@ function createObstacle() {
         height: height
     });
 
-    // Possibilité d'un deuxième cactus
-    if (Math.random() > 0.7 && speed > 9) {
+    // Deuxième cactus possible
+    if (Math.random() > 0.65 && speed > 8.5) {
+
         obstacles.push({
             x: canvas.width + 35,
             y: ground - 35,
@@ -236,7 +232,6 @@ function drawObstacles() {
             obstacle.height
         );
 
-        // Petites branches
         ctx.fillRect(
             obstacle.x - 7,
             obstacle.y + 12,
@@ -265,12 +260,10 @@ function drawObstacles() {
 
 function jump() {
 
-    if (gameOver) {
-        return;
-    }
+    if (gameOver) return;
 
     if (!dino.jumping) {
-        dino.velocityY = -14;
+        dino.velocityY = -13.5;
         dino.jumping = true;
     }
 }
@@ -313,7 +306,7 @@ function endGame() {
 function restartGame() {
 
     score = 0;
-    speed = 7;
+    speed = 7.5;
     frame = 0;
 
     obstacles = [];
@@ -361,12 +354,12 @@ function gameLoop() {
     drawDino();
     drawObstacles();
 
-    // Apparition des obstacles
-    if (frame % Math.max(28, Math.floor(90 - speed * 3)) === 0) {
+    // Obstacles plus rapprochés
+    if (frame % Math.max(35, Math.floor(82 - speed * 3)) === 0) {
         createObstacle();
     }
 
-    // Détection des collisions
+    // Collisions
     for (let obstacle of obstacles) {
 
         if (collision(dino, obstacle)) {
@@ -379,9 +372,9 @@ function gameLoop() {
     score++;
     scoreElement.textContent = Math.floor(score / 5);
 
-    // Augmentation progressive de la difficulté
-    if (score % 300 === 0) {
-        speed += 0.7;
+    // Difficulté progressive
+    if (score % 250 === 0) {
+        speed += 0.8;
     }
 
     requestAnimationFrame(gameLoop);
@@ -394,6 +387,7 @@ function gameLoop() {
 document.addEventListener("keydown", function(event) {
 
     if (event.code === "Space" || event.code === "ArrowUp") {
+
         event.preventDefault();
 
         if (gameOver) {
@@ -404,7 +398,9 @@ document.addEventListener("keydown", function(event) {
     }
 });
 
+// Mobile
 canvas.addEventListener("touchstart", function(event) {
+
     event.preventDefault();
 
     if (gameOver) {
@@ -412,10 +408,14 @@ canvas.addEventListener("touchstart", function(event) {
     } else {
         jump();
     }
+
 }, { passive: false });
 
+// Souris
 canvas.addEventListener("mousedown", function() {
+
     if (!gameOver) jump();
+
 });
 
 // Lancement
@@ -425,3 +425,4 @@ gameLoop();
 
 </body>
 </html>
+
