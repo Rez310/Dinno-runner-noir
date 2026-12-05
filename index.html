@@ -1,428 +1,538 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dino Runner</title>
-
+<title>Dino Runner — Défi</title>
 <style>
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-body {
-    background: #fff;
-    color: #222;
-    font-family: Arial, sans-serif;
-    overflow: hidden;
-}
-
-.game {
-    width: 100%;
-    max-width: 900px;
-    margin: 100px auto;
-    padding: 20px;
-}
-
-.header {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 30px;
-    font-size: 13px;
-    color: #777;
-    letter-spacing: 2px;
-}
-
-canvas {
-    width: 100%;
-    display: block;
-    border-bottom: 2px solid #333;
-}
-
-.message {
-    text-align: center;
-    margin-top: 35px;
-    min-height: 65px;
-}
-
-#deathMessage {
-    font-size: 17px;
-    font-weight: bold;
-    margin-bottom: 15px;
-}
-
-button {
-    background: none;
-    border: 1px solid #222;
-    padding: 10px 25px;
-    cursor: pointer;
-    font-size: 12px;
-    letter-spacing: 2px;
-    transition: 0.2s;
-}
-
-button:hover {
-    background: #222;
-    color: white;
-}
-
-.instructions {
-    text-align: center;
-    color: #aaa;
-    font-size: 11px;
-    margin-top: 45px;
-    letter-spacing: 2px;
-}
-
-@media(max-width: 600px) {
-    .game {
-        margin-top: 100px;
-    }
+* { box-sizing: border-box; }
+:root { color-scheme: light; font-family: Arial, sans-serif; color: #222; background: #fff; }
+body { margin: 0; min-height: 100vh; background: #fff; }
+.game { width: min(100%, 940px); margin: clamp(24px, 10vh, 100px) auto 40px; padding: 20px; }
+.header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 24px; color: #777; font-size: 13px; letter-spacing: 2px; }
+canvas { display: block; width: 100%; height: auto; border-bottom: 2px solid #333; }
+.message { min-height: 84px; margin-top: 28px; text-align: center; }
+#message { min-height: 24px; margin: 0 0 14px; font-size: 16px; font-weight: bold; line-height: 1.5; }
+button { min-height: 42px; padding: 10px 20px; border: 1px solid #222; background: #fff; color: #222; font: inherit; font-size: 12px; letter-spacing: 1.5px; cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+button:hover:not(:disabled), button:focus-visible { background: #222; color: #fff; }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { cursor: default; opacity: .48; }
+.instructions { margin: 24px 0 0; color: #999; text-align: center; font-size: 11px; letter-spacing: 1.5px; line-height: 1.8; }
+.panel { margin: 12px auto 0; text-align: center; }
+.hidden { display: none !important; }
+.memory-grid { display: grid; grid-template-columns: repeat(3, minmax(72px, 110px)); gap: 10px; justify-content: center; margin: 18px auto; }
+.memory-cell { width: 100%; aspect-ratio: 1; min-height: 64px; padding: 0; border: 1px solid #777; font-size: 23px; letter-spacing: 0; }
+.memory-cell.lit { background: #222; color: #fff; }
+.reflex-area { position: relative; width: 100%; height: clamp(220px, 40vw, 330px); margin: 18px auto 10px; border: 1px solid #ddd; overflow: hidden; }
+.reflex-target { position: absolute; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 2px solid #222; border-radius: 50%; background: #fff; }
+.reflex-target:hover { background: #222; }
+.reward-count { font-size: 28px; letter-spacing: 2px; margin: 18px 0; }
+.reward-button { min-width: 220px; min-height: 58px; font-weight: bold; }
+.final-message { font-size: clamp(20px, 5vw, 30px); }
+@media (max-width: 600px) {
+  .game { margin-top: 24px; padding: 16px; }
+  .header { font-size: 11px; letter-spacing: 1.3px; }
+  .memory-grid { grid-template-columns: repeat(3, minmax(68px, 88px)); gap: 8px; }
 }
 </style>
 </head>
-
 <body>
+<main class="game">
+  <div class="header">
+    <span id="stageLabel">DINO RUNNER</span>
+    <span id="scoreLabel">SCORE : <span id="score">0</span></span>
+  </div>
 
-<div class="game">
+  <canvas id="canvas" width="900" height="250" aria-label="Jeu de dinosaure, saute par-dessus les cactus"></canvas>
 
-    <div class="header">
-        <span>DINO RUNNER</span>
-        <span>SCORE : <span id="score">0</span></span>
+  <section class="message" aria-live="polite">
+    <p id="message">ESPACE / ↑ / toucher l'écran pour commencer</p>
+    <button id="restart" class="hidden" type="button">RECOMMENCER</button>
+  </section>
+
+  <section id="memoryPanel" class="panel hidden" aria-live="polite">
+    <p id="memoryStatus"></p>
+    <div id="memoryGrid" class="memory-grid"></div>
+  </section>
+
+  <section id="reflexPanel" class="panel hidden" aria-live="polite">
+    <p id="reflexStatus"></p>
+    <div id="reflexArea" class="reflex-area">
+      <button id="reflexTarget" class="reflex-target hidden" type="button" aria-label="Cliquer sur la cible"></button>
     </div>
+  </section>
 
-    <canvas id="canvas" width="900" height="250"></canvas>
+  <section id="rewardPanel" class="panel hidden" aria-live="polite">
+    <p class="final-message">Tu as gagné.....</p>
+    <p>Clique sur le bouton 1000 fois pour débloquer la suite.</p>
+    <p id="clickCount" class="reward-count">0 / 1000</p>
+    <button id="rewardButton" class="reward-button" type="button">CLIQUE ICI</button>
+    <p id="finalMessage" class="final-message hidden">le droit d'aller te faire foutre</p>
+  </section>
 
-    <div class="message">
-        <p id="deathMessage"></p>
-        <button id="restart" style="display:none">
-            RECOMMENCER
-        </button>
-    </div>
-
-    <p class="instructions">
-        ESPACE / ↑ POUR SAUTER
-    </p>
-
-</div>
+  <p id="instructions" class="instructions">
+    ESPACE / ↑ POUR SAUTER<br>
+    Objectif : atteindre 800 points. Plus tu avances, plus ça accélère.
+  </p>
+</main>
 
 <script>
+'use strict';
 
-// =====================================
-// TES PHRASES (CONSERVÉES)
-// =====================================
-
+// Phrases personnalisables : conservées exactement comme dans ton jeu.
 const deathPhrases = [
-    "Une vipère ça saute pas mdrrr",
-    "C'était pourtant pas compliqué. Hein Sorcière",
-    "On va faire comme si on n'avait rien vu. Tkt pas fourchette",
-    "Même le dinosaure est déçu de toi oh lalaaa.",
-    "Tu peux faire mieux que ça.(J'espère)",
-    "La prochaine fois, peut-être... ou pas",
-    "C'est déjà terminé ? Vas te coucher.",
-    "Il faut croire en tes capacités. (Même si t'en as pas)",
-    "Tu as essayé, c'est déjà ça. Bisou",
-    "Retourne t'entraîner.",
+  "Une vipère ça saute pas mdrrr",
+  "C'était pourtant pas compliqué. Hein Sorcière",
+  "On va faire comme si on n'avait rien vu. Tkt pas fourchette",
+  "Même le dinosaure est déçu de toi oh lalaaa.",
+  "Tu peux faire mieux que ça.(J'espère)",
+  "La prochaine fois, peut-être... ou pas",
+  "C'est déjà terminé ? Vas te coucher.",
+  "Il faut croire en tes capacités. (Même si t'en as pas)",
+  "Tu as essayé, c'est déjà ça. Bisou",
+  "Retourne t'entraîner."
 ];
 
-// =====================================
-// CONFIGURATION
-// =====================================
-
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-
-const scoreElement = document.getElementById("score");
-const deathMessage = document.getElementById("deathMessage");
-const restartButton = document.getElementById("restart");
-
-let score = 0;
-let speed = 7.5;
-let gravity = 0.8;
-let gameOver = false;
-let frame = 0;
-let obstacles = [];
+const TARGET_SCORE = 800;
+const canvas = document.querySelector('#canvas');
+const ctx = canvas.getContext('2d');
+const scoreElement = document.querySelector('#score');
+const stageLabel = document.querySelector('#stageLabel');
+const scoreLabel = document.querySelector('#scoreLabel');
+const message = document.querySelector('#message');
+const restartButton = document.querySelector('#restart');
+const instructions = document.querySelector('#instructions');
+const memoryPanel = document.querySelector('#memoryPanel');
+const memoryGrid = document.querySelector('#memoryGrid');
+const memoryStatus = document.querySelector('#memoryStatus');
+const reflexPanel = document.querySelector('#reflexPanel');
+const reflexArea = document.querySelector('#reflexArea');
+const reflexStatus = document.querySelector('#reflexStatus');
+const reflexTarget = document.querySelector('#reflexTarget');
+const rewardPanel = document.querySelector('#rewardPanel');
+const rewardButton = document.querySelector('#rewardButton');
+const clickCount = document.querySelector('#clickCount');
+const finalMessage = document.querySelector('#finalMessage');
 
 const ground = 205;
-
-// =====================================
-// DINOSAURE
-// =====================================
-
 const dino = {
-    x: 70,
-    y: ground - 45,
-    width: 35,
-    height: 45,
-    velocityY: 0,
-    jumping: false
+  x: 70,
+  y: ground - 45,
+  width: 35,
+  height: 45,
+  velocityY: 0,
+  jumping: false
 };
 
-// =====================================
-// DESSIN DU DINOSAURE
-// =====================================
+let stage = 'runner';
+let score = 0;
+let speed = 11.5;
+let gravity = 0.96;
+let frame = 0;
+let obstacles = [];
+let nextObstacleAt = 48;
+let rafId = 0;
+let lastFrameTime = 0;
+let memorySequence = [];
+let memoryInput = [];
+let memoryLocked = false;
+let reflexHits = 0;
+let reflexTimer = 0;
+let rewardClicks = 0;
 
 function drawDino() {
+  ctx.fillStyle = '#222';
+  ctx.fillRect(dino.x + 5, dino.y + 15, 25, 22);
+  ctx.fillRect(dino.x + 17, dino.y, 22, 23);
 
-    ctx.fillStyle = "#222";
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(dino.x + 31, dino.y + 6, 3, 3);
 
-    ctx.fillRect(dino.x + 5, dino.y + 15, 25, 22);
-    ctx.fillRect(dino.x + 17, dino.y, 22, 23);
-
-    ctx.fillStyle = "white";
-    ctx.fillRect(dino.x + 31, dino.y + 6, 3, 3);
-
-    ctx.fillStyle = "#222";
-
-    if (dino.jumping) {
-        ctx.fillRect(dino.x + 8, dino.y + 35, 7, 10);
-        ctx.fillRect(dino.x + 23, dino.y + 35, 7, 10);
-    } else {
-        if (frame % 12 < 6) {
-            ctx.fillRect(dino.x + 8, dino.y + 35, 7, 10);
-            ctx.fillRect(dino.x + 23, dino.y + 35, 7, 6);
-        } else {
-            ctx.fillRect(dino.x + 8, dino.y + 35, 7, 6);
-            ctx.fillRect(dino.x + 23, dino.y + 35, 7, 10);
-        }
-    }
+  ctx.fillStyle = '#222';
+  if (dino.jumping || frame % 12 < 6) {
+    ctx.fillRect(dino.x + 8, dino.y + 35, 7, 10);
+    ctx.fillRect(dino.x + 23, dino.y + 35, 7, 6);
+  } else {
+    ctx.fillRect(dino.x + 8, dino.y + 35, 7, 6);
+    ctx.fillRect(dino.x + 23, dino.y + 35, 7, 10);
+  }
 }
-
-// =====================================
-// OBSTACLES
-// =====================================
 
 function createObstacle() {
+  const height = Math.random() > 0.58 ? 40 : 58;
+  const width = Math.random() > 0.5 ? 23 : 30;
 
-    let height = Math.random() > 0.5 ? 35 : 55;
-    let width = Math.random() > 0.5 ? 18 : 28;
+  obstacles.push({
+    x: canvas.width + 2,
+    y: ground - height,
+    width,
+    height
+  });
 
+  if (score > 60 && Math.random() > 0.62) {
     obstacles.push({
-        x: canvas.width,
-        y: ground - height,
-        width: width,
-        height: height
+      x: canvas.width + 48,
+      y: ground - 40,
+      width: 22,
+      height: 40
     });
+  }
 
-    // Deuxième cactus possible
-    if (Math.random() > 0.65 && speed > 8.5) {
-
-        obstacles.push({
-            x: canvas.width + 35,
-            y: ground - 35,
-            width: 18,
-            height: 35
-        });
-    }
-}
-
-function drawObstacles() {
-
-    ctx.fillStyle = "#222";
-
-    obstacles.forEach(obstacle => {
-
-        ctx.fillRect(
-            obstacle.x,
-            obstacle.y,
-            obstacle.width,
-            obstacle.height
-        );
-
-        ctx.fillRect(
-            obstacle.x - 7,
-            obstacle.y + 12,
-            7,
-            8
-        );
-
-        ctx.fillRect(
-            obstacle.x + obstacle.width,
-            obstacle.y + 20,
-            7,
-            8
-        );
-
-        obstacle.x -= speed;
+  // En fin de parcours, certains groupes forcent un saut long et précis.
+  if (score > 2600 && Math.random() > 0.72) {
+    obstacles.push({
+      x: canvas.width + 96,
+      y: ground - 38,
+      width: 22,
+      height: 38
     });
-
-    obstacles = obstacles.filter(
-        obstacle => obstacle.x + obstacle.width > 0
-    );
+  }
 }
 
-// =====================================
-// SAUT
-// =====================================
-
-function jump() {
-
-    if (gameOver) return;
-
-    if (!dino.jumping) {
-        dino.velocityY = -13.5;
-        dino.jumping = true;
-    }
+function collision(a, b) {
+  return (
+    a.x + 9 < b.x + b.width &&
+    a.x + a.width - 4 > b.x &&
+    a.y + 5 < b.y + b.height &&
+    a.y + a.height > b.y
+  );
 }
 
-// =====================================
-// COLLISIONS
-// =====================================
+function drawRunner() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-function collision(dino, obstacle) {
+  ctx.fillStyle = '#222';
+  ctx.fillRect(0, ground, canvas.width, 2);
 
-    return (
-        dino.x + 8 < obstacle.x + obstacle.width &&
-        dino.x + dino.width - 5 > obstacle.x &&
-        dino.y + 5 < obstacle.y + obstacle.height &&
-        dino.y + dino.height > obstacle.y
-    );
-}
+  dino.velocityY += gravity;
+  dino.y += dino.velocityY;
 
-// =====================================
-// FIN DE PARTIE
-// =====================================
-
-function endGame() {
-
-    gameOver = true;
-
-    const randomPhrase = deathPhrases[
-        Math.floor(Math.random() * deathPhrases.length)
-    ];
-
-    deathMessage.textContent = randomPhrase;
-
-    restartButton.style.display = "inline-block";
-}
-
-// =====================================
-// RECOMMENCER
-// =====================================
-
-function restartGame() {
-
-    score = 0;
-    speed = 7.5;
-    frame = 0;
-
-    obstacles = [];
-
+  if (dino.y >= ground - dino.height) {
     dino.y = ground - dino.height;
     dino.velocityY = 0;
     dino.jumping = false;
+  }
 
-    gameOver = false;
+  drawDino();
 
-    deathMessage.textContent = "";
-    restartButton.style.display = "none";
+  ctx.fillStyle = '#222';
+  obstacles.forEach(obstacle => {
+    ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    ctx.fillRect(obstacle.x - 6, obstacle.y + 12, 6, 8);
+    ctx.fillRect(obstacle.x + obstacle.width, obstacle.y + 20, 6, 8);
+    obstacle.x -= speed;
+  });
 
-    gameLoop();
+  obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > 0);
+
+  frame++;
+
+  if (frame >= nextObstacleAt) {
+    createObstacle();
+
+    nextObstacleAt =
+      frame +
+      Math.max(48, 76 - Math.floor(speed * 1.1)) +
+      Math.floor(Math.random() * 9);
+  }
+
+  if (obstacles.some(obstacle => collision(dino, obstacle))) {
+    endRunner();
+    return;
+  }
+
+  score++;
+  const shownScore = Math.floor(score / 5);
+  scoreElement.textContent = shownScore;
+
+  if (score % 170 === 0) {
+    speed = Math.min(20, speed + 1);
+  }
+
+  if (shownScore >= TARGET_SCORE) {
+    beginMemory();
+    return;
+  }
+
+  rafId = requestAnimationFrame(runnerLoop);
 }
 
-restartButton.addEventListener("click", restartGame);
+function runnerLoop(timestamp) {
+  if (stage !== 'runner') return;
 
-// =====================================
-// BOUCLE PRINCIPALE
-// =====================================
+  if (!lastFrameTime) lastFrameTime = timestamp;
+  const elapsed = timestamp - lastFrameTime;
 
-function gameLoop() {
+  if (elapsed >= 1000 / 60) {
+    lastFrameTime = timestamp - (elapsed % (1000 / 60));
+    drawRunner();
+  }
 
-    if (gameOver) return;
-
-    frame++;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Sol
-    ctx.fillStyle = "#222";
-    ctx.fillRect(0, ground, canvas.width, 2);
-
-    // Gravité
-    dino.velocityY += gravity;
-    dino.y += dino.velocityY;
-
-    if (dino.y >= ground - dino.height) {
-        dino.y = ground - dino.height;
-        dino.velocityY = 0;
-        dino.jumping = false;
-    }
-
-    drawDino();
-    drawObstacles();
-
-    // Obstacles plus rapprochés
-    if (frame % Math.max(35, Math.floor(82 - speed * 3)) === 0) {
-        createObstacle();
-    }
-
-    // Collisions
-    for (let obstacle of obstacles) {
-
-        if (collision(dino, obstacle)) {
-            endGame();
-            return;
-        }
-    }
-
-    // Score
-    score++;
-    scoreElement.textContent = Math.floor(score / 5);
-
-    // Difficulté progressive
-    if (score % 250 === 0) {
-        speed += 0.8;
-    }
-
-    requestAnimationFrame(gameLoop);
+  if (stage === 'runner') {
+    rafId = requestAnimationFrame(runnerLoop);
+  }
 }
 
-// =====================================
-// COMMANDES
-// =====================================
+function jump() {
+  if (stage !== 'runner' || dino.jumping) return;
 
-document.addEventListener("keydown", function(event) {
+  dino.velocityY = -13.1;
+  dino.jumping = true;
+}
 
-    if (event.code === "Space" || event.code === "ArrowUp") {
+function endRunner() {
+  stage = 'dead';
+  cancelAnimationFrame(rafId);
 
-        event.preventDefault();
+  message.textContent =
+    deathPhrases[Math.floor(Math.random() * deathPhrases.length)];
 
-        if (gameOver) {
-            restartGame();
-        } else {
-            jump();
-        }
+  restartButton.classList.remove('hidden');
+  instructions.textContent =
+    `Score : ${Math.floor(score / 5)} / ${TARGET_SCORE}. Espace ou bouton pour recommencer.`;
+}
+
+function resetRunner() {
+  cancelAnimationFrame(rafId);
+
+  stage = 'runner';
+  score = 0;
+  speed = 11.5;
+  frame = 0;
+  obstacles = [];
+  nextObstacleAt = 48;
+  lastFrameTime = 0;
+
+  dino.y = ground - dino.height;
+  dino.velocityY = 0;
+  dino.jumping = false;
+
+  scoreElement.textContent = '0';
+  stageLabel.textContent = 'DINO RUNNER';
+  scoreLabel.classList.remove('hidden');
+  message.textContent = 'ESPACE / ↑ / toucher l’écran pour sauter';
+  restartButton.classList.add('hidden');
+
+  memoryPanel.classList.add('hidden');
+  reflexPanel.classList.add('hidden');
+  rewardPanel.classList.add('hidden');
+  canvas.classList.remove('hidden');
+
+  instructions.textContent =
+    `ESPACE / ↑ POUR SAUTER\nObjectif : atteindre ${TARGET_SCORE} points. Plus tu avances, plus ça accélère.`;
+
+  rafId = requestAnimationFrame(runnerLoop);
+}
+
+// Épreuve 2 : mémoriser puis reproduire une séquence de cases.
+function beginMemory() {
+  stage = 'memory';
+  cancelAnimationFrame(rafId);
+
+  canvas.classList.add('hidden');
+  scoreLabel.classList.add('hidden');
+  restartButton.classList.add('hidden');
+  stageLabel.textContent = 'ÉPREUVE 2 : MÉMOIRE';
+  message.textContent = 'Bravo. Maintenant, essaie de retenir ça.';
+  instructions.textContent =
+    'Observe la séquence, puis reproduis-la dans le même ordre.';
+
+  memoryPanel.classList.remove('hidden');
+  memoryGrid.replaceChildren();
+  memorySequence = [];
+  memoryInput = [];
+
+  for (let i = 0; i < 9; i++) {
+    const button = document.createElement('button');
+    button.className = 'memory-cell';
+    button.type = 'button';
+    button.textContent = '·';
+    button.dataset.index = String(i);
+    button.setAttribute('aria-label', `Case ${i + 1}`);
+    button.addEventListener('click', () => memoryPick(i));
+    memoryGrid.append(button);
+  }
+
+  addMemoryStep();
+}
+
+function addMemoryStep() {
+  memoryInput = [];
+  memorySequence.push(Math.floor(Math.random() * 9));
+  memoryLocked = true;
+
+  memoryStatus.textContent =
+    `Séquence ${memorySequence.length} / 10 — observe bien.`;
+
+  const cells = [...memoryGrid.children];
+  cells.forEach(cell => {
+    cell.disabled = true;
+    cell.classList.remove('lit');
+  });
+
+  let index = 0;
+
+  const showNext = () => {
+    if (stage !== 'memory') return;
+
+    if (index >= memorySequence.length) {
+      memoryLocked = false;
+      cells.forEach(cell => { cell.disabled = false; });
+      memoryStatus.textContent =
+        `À toi : reproduis ${memorySequence.length} cases.`;
+      return;
     }
-});
 
-// Mobile
-canvas.addEventListener("touchstart", function(event) {
+    const cell = cells[memorySequence[index++]];
+    cell.classList.add('lit');
 
-    event.preventDefault();
+    setTimeout(() => {
+      cell.classList.remove('lit');
+      setTimeout(showNext, 130);
+    }, 340);
+  };
 
-    if (gameOver) {
-        restartGame();
+  setTimeout(showNext, 350);
+}
+
+function memoryPick(index) {
+  if (stage !== 'memory' || memoryLocked) return;
+
+  const position = memoryInput.length;
+
+  if (memorySequence[position] !== index) {
+    memoryStatus.textContent =
+      'Raté. On recommence la séquence depuis le début.';
+    memoryLocked = true;
+    memorySequence = [];
+
+    setTimeout(() => {
+      if (stage === 'memory') addMemoryStep();
+    }, 850);
+
+    return;
+  }
+
+  memoryInput.push(index);
+  const cell = memoryGrid.children[index];
+  cell.classList.add('lit');
+  setTimeout(() => cell.classList.remove('lit'), 180);
+
+  if (memoryInput.length === memorySequence.length) {
+    if (memorySequence.length >= 10) {
+      stage = 'memoryDone';
+      memoryStatus.textContent =
+        'Mémoire validée. Dernière épreuve : les réflexes.';
+      setTimeout(beginReflex, 1000);
     } else {
-        jump();
+      memoryStatus.textContent =
+        'Bien joué. La prochaine séquence sera plus longue.';
+      memoryLocked = true;
+      setTimeout(addMemoryStep, 750);
     }
+  }
+}
 
-}, { passive: false });
+// Épreuve 3 : cliquer vite sur dix petites cibles. Chaque cible reste 650 ms.
+function beginReflex() {
+  if (stage !== 'memoryDone') return;
 
-// Souris
-canvas.addEventListener("mousedown", function() {
+  stage = 'reflex';
+  reflexHits = 0;
 
-    if (!gameOver) jump();
+  memoryPanel.classList.add('hidden');
+  reflexPanel.classList.remove('hidden');
+  stageLabel.textContent = 'ÉPREUVE 3 : RÉFLEXES';
+  message.textContent =
+    'Dernière ligne droite. Dix petites cibles à toucher sans en rater une.';
+  instructions.textContent =
+    'La cible change de place à chaque réussite.';
 
+  showReflexTarget();
+}
+
+function showReflexTarget() {
+  if (stage !== 'reflex') return;
+
+  clearTimeout(reflexTimer);
+
+  const maxX = Math.max(0, reflexArea.clientWidth - 44);
+  const maxY = Math.max(0, reflexArea.clientHeight - 44);
+
+  reflexTarget.style.left =
+    `${Math.floor(Math.random() * (maxX + 1))}px`;
+  reflexTarget.style.top =
+    `${Math.floor(Math.random() * (maxY + 1))}px`;
+
+  reflexTarget.classList.remove('hidden');
+  reflexStatus.textContent = `Cibles : ${reflexHits} / 10`;
+
+  reflexTimer = setTimeout(() => {
+    if (stage !== 'reflex') return;
+
+    reflexHits = 0;
+    reflexStatus.textContent =
+      'Trop lent. La série repart à zéro.';
+
+    setTimeout(showReflexTarget, 650);
+  }, 650);
+}
+
+reflexTarget.addEventListener('click', () => {
+  if (stage !== 'reflex') return;
+
+  clearTimeout(reflexTimer);
+  reflexHits++;
+
+  if (reflexHits >= 10) {
+    stage = 'won';
+    reflexTarget.classList.add('hidden');
+    reflexPanel.classList.add('hidden');
+    rewardPanel.classList.remove('hidden');
+    stageLabel.textContent = 'DÉFI TERMINÉ';
+    message.textContent = 'Tu as réussi les trois épreuves.';
+    instructions.textContent =
+      'La dernière récompense demande encore un peu de patience.';
+    return;
+  }
+
+  showReflexTarget();
 });
 
-// Lancement
-gameLoop();
+// Le bouton révèle le texte exactement au 1000e clic.
+rewardButton.addEventListener('click', () => {
+  if (stage !== 'won' || rewardClicks >= 1000) return;
 
+  rewardClicks++;
+  clickCount.textContent = `${rewardClicks} / 1000`;
+
+  if (rewardClicks === 1000) {
+    finalMessage.classList.remove('hidden');
+    rewardButton.textContent = 'DÉBLOQUÉ';
+    rewardButton.disabled = true;
+  }
+});
+
+restartButton.addEventListener('click', resetRunner);
+
+document.addEventListener('keydown', event => {
+  if (event.code === 'Space' || event.code === 'ArrowUp') {
+    if (stage === 'runner') {
+      event.preventDefault();
+      jump();
+    } else if (stage === 'dead') {
+      event.preventDefault();
+      resetRunner();
+    }
+  }
+});
+
+canvas.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  jump();
+});
+
+resetRunner();
 </script>
-
 </body>
 </html>
-
